@@ -1,0 +1,62 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:photoshoot_planner/app.dart';
+
+void main() {
+  testWidgets('Desktop navigation and demo actions', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 960));
+    tester.view.physicalSize = const Size(1280, 960);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const PhotoPlannerApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Забули пароль?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Відновлення пароля'), findsOneWidget);
+    await tester.tap(find.text('Надіслати інструкцію'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('лист не надсилається'), findsOneWidget);
+    await tester.tap(find.text('Повернутися до входу'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Створити новий акаунт'));
+    await tester.pumpAndSettle();
+    expect(find.text('Створення акаунту'), findsOneWidget);
+    await tester.tap(find.text('Зареєструватися'));
+    await tester.pumpAndSettle();
+    expect(find.text('Привіт, Остапе!'), findsOneWidget);
+    await tester.tap(find.text('Профіль'));
+    await tester.pumpAndSettle();
+    expect(find.text('Поточний пароль'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Вийти'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Увійти'));
+    await tester.pumpAndSettle();
+    expect(find.text('Найближча подія'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('Narrow layout and drawer navigation', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const PhotoPlannerApp());
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Увійти'));
+    await tester.tap(find.text('Увійти'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Профіль'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Оновити пароль'));
+    await tester.pumpAndSettle();
+    expect(find.text('Оновити пароль'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}
