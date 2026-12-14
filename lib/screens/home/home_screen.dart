@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../core/auth.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/stat_card.dart';
+import '../planner/planner_screen.dart';
+import '../planner/planner_state.dart';
+import '../planner/shoot_card.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
@@ -12,130 +17,156 @@ class HomeScreen extends StatelessWidget {
   });
   final VoidCallback onNewShoot;
   final VoidCallback onAllShoots;
-  static const userName = 'Остапе';
+
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Wrap(
-        spacing: 40,
-        runSpacing: 20,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Привіт, $userName!',
-                style: Theme.of(context).textTheme.headlineLarge,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Ось що заплановано на сьогодні.',
-                style: TextStyle(color: AppTheme.muted),
-              ),
-            ],
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final name =
+        AuthScope.of(context).user?.name.trim().split(RegExp(r'\s+')).first ??
+        '';
+    final planner = context.watch<PlannerState>();
+    final shoots = planner.entries(PlannerKind.shoot).toList();
+    final today = DateUtils.dateOnly(DateTime.now());
+    final week = DateUtils.addDaysToDate(today, 1 - today.weekday);
+    final nextWeek = DateUtils.addDaysToDate(week, 7);
+    final thisWeek = shoots.where((entry) {
+      final date = DateTime.tryParse(entry.fields[1]);
+      return date != null && !date.isBefore(week) && date.isBefore(nextWeek);
+    }).length;
+    final upcoming =
+        shoots.where((entry) {
+          final starts = DateTime.tryParse(
+            '${entry.fields[1]}T${entry.fields[2]}',
+          );
+          return starts != null &&
+              !starts.isBefore(today) &&
+              entry.fields[4] != 'Завершено';
+        }).toList()..sort(
+          (a, b) => '${a.fields[1]} ${a.fields[2]}'.compareTo(
+            '${b.fields[1]} ${b.fields[2]}',
           ),
-          AppButton(
-            label: 'Нова зйомка',
-            icon: Icons.add,
-            onPressed: onNewShoot,
-          ),
-        ],
+        );
+    final next = upcoming.firstOrNull;
+    final stats = [
+      StatCard(
+        label: 'Цього тижня',
+        value: '$thisWeek',
+        icon: Icons.event_outlined,
+        color: const Color(0xFF0F55D6),
       ),
-      const SizedBox(height: 36),
-      const Wrap(
-        spacing: 18,
-        runSpacing: 18,
-        children: [
-          StatCard(
-            label: 'Цього тижня',
-            value: '4 зйомки',
-            icon: Icons.calendar_today_outlined,
-            color: Color(0xFF2455E8),
-          ),
-          StatCard(
-            label: 'Завершені',
-            value: '12',
-            icon: Icons.check_circle_outline,
-            color: Color(0xFF008748),
-          ),
-          StatCard(
-            label: 'Нових клієнтів',
-            value: '8',
-            icon: Icons.people_outline,
-            color: Color(0xFF8226DD),
-          ),
-        ],
+      StatCard(
+        label: 'Завершені',
+        value:
+            '${shoots.where((entry) => entry.fields[4] == 'Завершено').length}',
+        icon: Icons.check_circle_outline,
+        color: const Color(0xFF087D39),
       ),
-      const SizedBox(height: 38),
-      Text('Найближча подія', style: Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height: 20),
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          border: Border.all(color: const Color(0xFFE2E2E2)),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Wrap(
-          spacing: 24,
-          runSpacing: 18,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Container(
-              width: 100,
-              height: 100,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF3F3F3),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '21',
-                    style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
-                  ),
-                  Text('ВЕР'),
-                ],
-              ),
-            ),
-            Column(
+      StatCard(
+        label: 'Клієнти',
+        value:
+            '${planner.entries(PlannerKind.contact).where((entry) => entry.fields[0] == 'Клієнт').length}',
+        icon: Icons.groups_outlined,
+        color: const Color(0xFF8419D5),
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final greeting = Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Рекламна зйомка бренду',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+                Text(
+                  'Привіт, ${name.isEmpty ? 'фотографе' : name}!',
+                  style: theme.textTheme.headlineLarge,
                 ),
-                const SizedBox(height: 12),
-                const Text('14:00 - 16:30'),
-                const SizedBox(height: 6),
+                const SizedBox(height: 5),
                 const Text(
-                  'Студія «Квадрат», м. Львів',
+                  'Ось що заплановано на сьогодні.',
                   style: TextStyle(color: AppTheme.muted),
                 ),
               ],
-            ),
-            const Chip(
-              label: Text('Підтверджено'),
-              backgroundColor: Color(0xFFDCFCE7),
-              side: BorderSide.none,
-            ),
-          ],
+            );
+            final button = AppButton(
+              label: 'Нова зйомка',
+              icon: Icons.add,
+              onPressed: onNewShoot,
+            );
+            if (constraints.maxWidth < 480) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [greeting, const SizedBox(height: 14), button],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: greeting),
+                const SizedBox(width: 16),
+                button,
+              ],
+            );
+          },
         ),
-      ),
-      const SizedBox(height: 22),
-      TextButton(
-        onPressed: onAllShoots,
-        child: const Text('Переглянути всі фотосесії →'),
-      ),
-      const SizedBox(height: 20),
-      const Text(
-        'Демонстраційні дані',
-        style: TextStyle(fontSize: 13, color: AppTheme.muted),
-      ),
-    ],
-  );
+        const SizedBox(height: 32),
+        if (planner.loading)
+          const LinearProgressIndicator()
+        else ...[
+          if (!planner.success && planner.message != null && shoots.isEmpty)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: planner.load,
+                child: Text('${planner.message!} Повторити'),
+              ),
+            ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth < 560) {
+                return Column(
+                  children: [
+                    for (final (index, item) in stats.indexed) ...[
+                      if (index > 0) const SizedBox(height: 10),
+                      item,
+                    ],
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  for (final (index, item) in stats.indexed) ...[
+                    if (index > 0) const SizedBox(width: 24),
+                    Expanded(child: item),
+                  ],
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 34),
+          Text('Найближча подія', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 18),
+          if (next != null)
+            ShootCard(
+              entry: next,
+              onOpen: () => openPlannerDetails(context, planner, next),
+              featured: true,
+            )
+          else
+            const Text(
+              'Майбутніх фотосесій немає.',
+              style: TextStyle(color: AppTheme.muted),
+            ),
+          const SizedBox(height: 14),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: onAllShoots,
+              child: const Text('Переглянути всі фотосесії →'),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }

@@ -6,12 +6,18 @@ class AppField extends StatelessWidget {
     required this.label,
     this.hint,
     this.initialValue,
+    this.controller,
+    this.validator,
+    this.readOnly = false,
     this.password = false,
     this.email = false,
   });
   final String label;
   final String? hint;
   final String? initialValue;
+  final TextEditingController? controller;
+  final String? Function(String?)? validator;
+  final bool readOnly;
   final bool password;
   final bool email;
   @override
@@ -21,7 +27,11 @@ class AppField extends StatelessWidget {
       Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
       const SizedBox(height: 8),
       TextFormField(
-        initialValue: initialValue,
+        initialValue: controller == null ? initialValue : null,
+        controller: controller,
+        validator: validator,
+        readOnly: readOnly,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         obscureText: password,
         keyboardType: email ? TextInputType.emailAddress : TextInputType.text,
         enableSuggestions: !password,

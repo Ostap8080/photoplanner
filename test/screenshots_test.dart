@@ -7,7 +7,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:photoshoot_planner/app.dart';
 
+import 'fake_auth.dart';
+
 void main() {
+  final outputPath = Platform.environment['PHOTOPLANNER_LEGACY_SCREENSHOTS'];
   testWidgets('Capture implemented screens', (tester) async {
     final font = FontLoader('Segoe UI');
     font.addFont(
@@ -29,15 +32,19 @@ void main() {
       ),
     );
     await icons.load();
-    tester.view.physicalSize = const Size(1440, 1000);
+    tester.view.physicalSize = const Size(1440, 1450);
     tester.view.devicePixelRatio = 1;
-    await tester.binding.setSurfaceSize(const Size(1440, 1000));
+    await tester.binding.setSurfaceSize(const Size(1440, 1450));
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final key = GlobalKey();
+    final auth = FakeAuthRepository();
     await tester.pumpWidget(
-      RepaintBoundary(key: key, child: const PhotoPlannerApp()),
+      RepaintBoundary(
+        key: key,
+        child: PhotoPlannerApp(repository: auth),
+      ),
     );
     await tester.pumpAndSettle();
     Future<void> capture(String name) async {
@@ -46,7 +53,7 @@ void main() {
       await tester.runAsync(() async {
         final image = await boundary.toImage(pixelRatio: 1);
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        final dir = Directory('../screenshots')..createSync(recursive: true);
+        final dir = Directory(outputPath!)..createSync(recursive: true);
         File('${dir.path}/$name.png')
             .writeAsBytesSync(bytes!.buffer.asUint8List());
         image.dispose();
@@ -57,13 +64,18 @@ void main() {
     await tester.tap(find.text('Створити новий акаунт'));
     await tester.pumpAndSettle();
     await capture('02-register');
-    await tester.tap(find.text('Уже маєте акаунт? Увійти'));
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Забули пароль?'));
     await tester.pumpAndSettle();
     await capture('03-reset-password');
     await tester.tap(find.text('Повернутися до входу'));
     await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'photo@example.com',
+    );
+    await tester.enterText(find.byType(TextFormField).at(1), 'Correct123!');
     await tester.tap(find.text('Увійти'));
     await tester.pumpAndSettle();
     await capture('04-home');
@@ -126,8 +138,8 @@ void main() {
       RepaintBoundary(
         key: key,
         child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(scaffoldBackgroundColor: Colors.white),
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(scaffoldBackgroundColor: Colors.white),
           home: Scaffold(
             body: Padding(
               padding: const EdgeInsets.all(40),
@@ -157,5 +169,5 @@ void main() {
     await tester.pumpAndSettle();
     await capture('06-project-structure');
     expect(tester.takeException(), isNull);
-  });
+  }, skip: outputPath == null);
 }

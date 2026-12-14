@@ -1,0 +1,55 @@
+stages:
+  - verify
+  - build
+
+variables:
+  FLUTTER_VERSION: "3.47.4"
+  BUILD_ENV:
+    value: "prod"
+    options:
+      - "prod"
+      - "dev"
+    description: "Цільова конфігурація збирання (prod або dev)"
+
+analyze_and_test:
+  stage: verify
+  image: ghcr.io/cirruslabs/flutter:stable
+  script:
+    - flutter --version
+    - flutter pub get
+    - flutter analyze
+    - flutter test
+    - flutter test --dart-define-from-file=.env.dev test/app_config_test.dart
+    - flutter test --dart-define-from-file=.env.prod test/app_config_test.dart
+
+build_windows:
+  stage: build
+  needs:
+    - analyze_and_test
+  tags:
+    - saas-windows-medium-amd64
+  script:
+    - $ErrorActionPreference = 'Stop'
+    - $ProgressPreference = 'SilentlyContinue'
+    - $flutterDir = "$env:TEMP\flutter-sdk"
+    - if (-not (Test-Path "$flutterDir\bin\flutter.bat")) {
+        $zip = "$env:TEMP\flutter.zip";
+        curl.exe -fsSL "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_$env:FLUTTER_VERSION-stable.zip" -o $zip;
+        New-Item -ItemType Directory -Force -Path "$env:TEMP\flutter-extract" | Out-Null;
+        tar -xf $zip -C "$env:TEMP\flutter-extract";
+        Move-Item "$env:TEMP\flutter-extract\flutter" $flutterDir -Force;
+      }
+    - $env:PATH = "$flutterDir\bin;$env:PATH"
+    - flutter config --enable-windows-desktop --no-analytics
+    - flutter pub get
+    - $entry = if ($env:BUILD_ENV -eq 'dev') { 'lib/main_dev.dart' } else { 'lib/main_prod.dart' }
+    - $envFile = ".env.$env:BUILD_ENV"
+    - flutter build windows --release -t $entry --dart-define-from-file=$envFile
+    - New-Item -ItemType Directory -Force -Path dist | Out-Null
+    - Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "dist\PhotoPlanner_Windows_$env:BUILD_ENV.zip" -Force
+  artifacts:
+    name: "PhotoPlanner-Windows-$BUILD_ENV-$CI_COMMIT_SHORT_SHA"
+    expire_in: 30 days
+    paths:
+      - dist/PhotoPlanner_Windows_*.zip
+      - build/windows/x64/runner/Release/photoshoot_planner.exe

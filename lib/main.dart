@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
+import 'bootstrap.dart';
+import 'core/app_config.dart';
 
-import 'app.dart';
-
-void main() => runApp(const PhotoPlannerApp());
+Future<void> main() => bootstrap(AppConfig.fromEnvironment());

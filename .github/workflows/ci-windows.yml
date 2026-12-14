@@ -1,0 +1,89 @@
+name: PhotoPlanner Windows CI/CD
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Середовище збирання (prod або dev)'
+        required: true
+        default: 'prod'
+        type: choice
+        options:
+          - prod
+          - dev
+
+jobs:
+  verify:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.4'
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Static analysis
+        run: flutter analyze
+
+      - name: Run unit and widget tests
+        run: flutter test
+
+      - name: Verify DEV configuration
+        run: flutter test --dart-define-from-file=.env.dev test/app_config_test.dart
+
+      - name: Verify PROD configuration
+        run: flutter test --dart-define-from-file=.env.prod test/app_config_test.dart
+
+  build_windows:
+    name: Build Windows Release
+    needs: verify
+    runs-on: windows-latest
+    env:
+      BUILD_ENV: ${{ inputs.environment || 'prod' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.4'
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Windows Release (${{ env.BUILD_ENV }})
+        shell: pwsh
+        run: |
+          $entry = if ($env:BUILD_ENV -eq 'dev') { 'lib/main_dev.dart' } else { 'lib/main_prod.dart' }
+          $envFile = ".env.$env:BUILD_ENV"
+          flutter build windows --release -t $entry --dart-define-from-file=$envFile
+
+      - name: Package Windows executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "dist\PhotoPlanner_Windows_$env:BUILD_ENV.zip" -Force
+
+      - name: Upload Windows Release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhotoPlanner-Windows-${{ env.BUILD_ENV }}
+          path: |
+            dist/PhotoPlanner_Windows_${{ env.BUILD_ENV }}.zip
+            build/windows/x64/runner/Release/photoshoot_planner.exe
+          retention-days: 30

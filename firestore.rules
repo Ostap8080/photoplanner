@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    match /users/{uid}/shoots/{id} {
+      allow read, delete: if owner(uid);
+      allow create, update: if owner(uid) &&
+        request.resource.data.keys().hasOnly(['title','client','date','time','location','status','team','inventory']) &&
+        request.resource.data.title is string && request.resource.data.title.size() > 0 &&
+        request.resource.data.client is string &&
+        request.resource.data.date is string &&
+        request.resource.data.time is string &&
+        request.resource.data.location is string &&
+        request.resource.data.status in ['Заплановано','Підтверджено','Завершено'] &&
+        request.resource.data.team is list && request.resource.data.inventory is list;
+    }
+    match /users/{uid}/contacts/{id} {
+      allow read, delete: if owner(uid);
+      allow create, update: if owner(uid) &&
+        request.resource.data.keys().hasOnly(['title','category','email','notes']) &&
+        request.resource.data.title is string && request.resource.data.title.size() > 0 &&
+        request.resource.data.category in ['Клієнт','Команда'] &&
+        request.resource.data.email is string && request.resource.data.notes is string;
+    }
+  }
+}
